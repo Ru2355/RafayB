@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Birthday Countdown & Lock</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            text-align: center;
+            overflow: hidden;
+        }
+
+        .container {
+            padding: 30px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 90%;
+            width: 500px;
+            transition: all 0.5s ease;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: #e94560;
+        }
+
+        /* Countdown Styles */
+        .countdown-display {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .time-box {
+            background: #0f3460;
+            padding: 15px;
+            border-radius: 10px;
+            min-width: 70px;
+        }
+
+        .time-box span {
+            display: block;
+            font-size: 2rem;
+            font-weight: bold;
+            color: #e94560;
+        }
+
+        .time-box label {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            color: #adb5bd;
+        }
+
+        /* Lock Screen Styles */
+        .hidden {
+            display: none !important;
+        }
+
+        .lock-icon {
+            font-size: 4rem;
+            margin-bottom: 15px;
+            animation: bounce 2s infinite;
+        }
+
+        input[type="password"] {
+            padding: 12px;
+            width: 100%;
+            border-radius: 10px;
+            border: 2px solid #0f3460;
+            background: #1a1a2e;
+            color: white;
+            font-size: 1.5rem;
+            text-align: center;
+            letter-spacing: 5px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        input[type="password"]:focus {
+            border-color: #e94560;
+        }
+
+        button {
+            padding: 12px 25px;
+            background-color: #e94560;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+        }
+
+        button:hover {
+            background-color: #ff527b;
+        }
+
+        .error-msg {
+            color: #ff4757;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+
+        /* Celebration Styles */
+        .birthday-text {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #f9d342;
+            text-shadow: 0 0 10px rgba(249, 211, 66, 0.5);
+            animation: pulse 1.5s infinite alternate;
+            margin-bottom: 20px;
+        }
+
+        .bye-text {
+            font-size: 1.2rem;
+            color: #adb5bd;
+            margin-top: 20px;
+            opacity: 0;
+            animation: fadeIn 2s forwards;
+            animation-delay: 3s; /* Happy birthday text ke thori der baad ayega */
+        }
+
+        /* Animations */
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-15px); }
+            60% { transform: translateY(-7px); }
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        /* Canvas for Confetti */
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 999;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Confetti Canvas -->
+    <canvas id="confetti-canvas" class="hidden"></canvas>
+
+    <div class="container">
+        <!-- SECTION 1: COUNTDOWN -->
+        <div id="countdown-section">
+            <h1>Birthday Countdown</h1>
+            <div class="countdown-display">
+                <div class="time-box"><span id="days">00</span><label>Days</label></div>
+                <div class="time-box"><span id="hours">00</span><label>Hours</label></div>
+                <div class="time-box"><span id="minutes">00</span><label>Mins</label></div>
+                <div class="time-box"><span id="seconds">00</span><label>Secs</label></div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: LOCK SCREEN -->
+        <div id="lock-section" class="hidden">
+            <div class="lock-icon">🔒</div>
+            <h1>Enter PIN to Unlock</h1>
+            <input type="password" id="pin-input" maxlength="4" placeholder="••••" autocomplete="off">
+            <br>
+            <button onclick="checkPin()">Unlock</button>
+            <p id="error" class="error-msg"></p>
+        </div>
+
+        <!-- SECTION 3: CELEBRATION -->
+        <div id="celebration-section" class="hidden">
+            <div class="birthday-text">🎉 Happy Birthday to you ay dost! 🎂</div>
+            <div class="bye-text">Bye bye ay dost 👋</div>
+        </div>
+    </div>
+
+    <script>
+        // Target Date: May 23, 2026 00:00:00
+        const targetDate = new Date("May 23, 2026 00:00:00").getTime();
+
+        const countdownInterval = setInterval(function() {
+            const now = new Date().getTime();
+            const difference = targetDate - now;
+
+            // Agar countdown khatam ho jaye
+            if (difference <= 0) {
+                clearInterval(countdownInterval);
+                document.getElementById("countdown-section").classList.add("hidden");
+                document.getElementById("lock-section").classList.remove("hidden");
+                return;
+            }
+
+            // Time calculations
+            const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+
+            // Display numbers
+            document.getElementById("days").innerText = days < 10 ? "0" + days : days;
+            document.getElementById("hours").innerText = hours < 10 ? "0" + hours : hours;
+            document.getElementById("minutes").innerText = minutes < 10 ? "0" + minutes : minutes;
+            document.getElementById("seconds").innerText = seconds < 10 ? "0" + seconds : seconds;
+
+        }, 1000);
+
+        // PIN Verification Function
+        function checkPin() {
+            const userInput = document.getElementById("pin-input").value;
+            const errorElement = document.getElementById("error");
+
+            if (userInput === "2323") {
+                document.getElementById("lock-section").classList.add("hidden");
+                document.getElementById("celebration-section").classList.remove("hidden");
+                document.getElementById("confetti-canvas").classList.remove("hidden");
+                startCelebration();
+            } else {
+                errorElement.innerText = "Galat PIN! Dobara koshish karein.";
+                document.getElementById("pin-input").value = "";
+            }
+        }
+
+        // Enter key se bhi unlock ho sake us ka setup
+        document.getElementById("pin-input").addEventListener("keyup", function(event) {
+            if (event.key === "Enter") {
+                checkPin();
+            }
+        });
+
+
+        // --- Simple Confetti (Celebration) Effect Script ---
+        function startCelebration() {
+            const canvas = document.getElementById("confetti-canvas");
+            const ctx = canvas.getContext("2d");
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const pieces = [];
+            const numberOfPieces = 200;
+            const colors = ["#f9d342", "#e94560", "#ff527b", "#4ade80", "#60a5fa"];
+
+            class Confetti {
+                constructor() {
+                    this.x = Math.random() * canvas.width;
+                    this.y = Math.random() * canvas.height - canvas.height;
+                    this.rotation = Math.random() * 360;
+                    this.color = colors[Math.floor(Math.random() * colors.length)];
+                    this.diameter = Math.random() * 10 + 5;
+                    this.speed = Math.random() * 3 + 2;
+                }
+                draw() {
+                    ctx.beginPath();
+                    ctx.fillStyle = this.color;
+                    ctx.arc(this.x, this.y, this.diameter / 2, 0, 2 * Math.PI);
+                    ctx.fill();
+                }
+                update() {
+                    this.y += this.speed;
+                    if (this.y > canvas.height) {
+                        this.y = -20;
+                        this.x = Math.random() * canvas.width;
+                    }
+                }
+            }
+
+            for (let i = 0; i < numberOfPieces; i++) {
+                pieces.push(new Confetti());
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.update();
+                    p.draw();
+                });
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
